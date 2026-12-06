@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <title>ألعاب PS4 المعربة - مكتب العراب</title>
     <!-- استدعاء خط Cairo -->
     <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700&display=swap" rel="stylesheet">
@@ -673,7 +673,26 @@
         #themesContainer { display:flex; flex-direction:column; gap:16px; padding:0 15px; }
         .theme-card { width:100%; background:var(--card-bg); border:1px solid var(--border-color);
             border-radius:14px; overflow:hidden; min-width:0; }
+        .theme-image-wrap { position:relative; width:100%; background:#08090d; overflow:hidden; }
         .theme-card img { width:100%; aspect-ratio:16/9; object-fit:contain; display:block; background:#08090d; }
+        .theme-zoom-btn { position:absolute; left:12px; bottom:12px; width:42px; height:42px; border:1px solid #ffffff55;
+            border-radius:50%; color:#fff; background:#000b; display:grid; place-items:center; font-size:17px; cursor:pointer; }
+        .theme-zoom-overlay { position:fixed; inset:0; z-index:20000; display:none; align-items:center; justify-content:center;
+            background:rgba(0,0,0,.97); padding:18px; overflow:hidden; touch-action:none; }
+        .theme-zoom-overlay.active { display:flex; }
+        .theme-zoom-image { max-width:100%; max-height:86vh; width:auto; height:auto; object-fit:contain; border-radius:18px;
+            transform:scale(1); transform-origin:center; user-select:none; -webkit-user-drag:none; }
+        .theme-zoom-close { position:absolute; top:max(16px, env(safe-area-inset-top)); right:16px; width:42px; height:42px;
+            border:0; border-radius:50%; color:#fff; background:#292929; font-size:20px; cursor:pointer; }
+        .theme-zoom-controls { position:absolute; bottom:max(22px, env(safe-area-inset-bottom)); left:50%; transform:translateX(-50%);
+            display:flex; gap:12px; }
+        .theme-zoom-controls button { width:44px; height:44px; border:1px solid #ffffff55; border-radius:50%; color:#fff;
+            background:#292929; font-size:20px; cursor:pointer; }
+        .copy-theme-toast { position:fixed; z-index:21000; bottom:28px; left:50%; transform:translate(-50%,20px);
+            background:#202124; color:#fff; border:1px solid #ffffff22; border-radius:12px; padding:13px 20px;
+            box-shadow:0 8px 28px #0009; opacity:0; pointer-events:none; transition:.25s; white-space:nowrap; }
+        .copy-theme-toast.show { opacity:1; transform:translate(-50%,0); }
+        html, body { touch-action:pan-x pan-y; }
         .theme-card-name { padding:14px 12px; text-align:center; font-size:17px; line-height:1.5;
             font-weight:bold; white-space:normal; overflow-wrap:anywhere; cursor:pointer; }
         .theme-card-name:active { background:rgba(255,255,255,.07); }
@@ -797,6 +816,15 @@
     <div class="container" id="themesContainer" style="display:none"></div>
     <div class="themes-pagination" id="themesPagination" style="display:none"></div>
     <div class="pagination" id="pagination"></div>
+    <div class="theme-zoom-overlay" id="themeZoomOverlay" onclick="if(event.target===this) closeThemeZoom()">
+        <button class="theme-zoom-close" aria-label="إغلاق" onclick="closeThemeZoom()"><i class="fa-solid fa-xmark"></i></button>
+        <img class="theme-zoom-image" id="themeZoomImage" alt="">
+        <div class="theme-zoom-controls">
+            <button type="button" onclick="changeThemeZoom(0.25)" aria-label="تكبير"><i class="fa-solid fa-plus"></i></button>
+            <button type="button" onclick="changeThemeZoom(-0.25)" aria-label="تصغير"><i class="fa-solid fa-minus"></i></button>
+        </div>
+    </div>
+    <div class="copy-theme-toast" id="copyThemeToast">تم نسخ اسم الثيمة بنجاح</div>
     <div class="copy-theme-overlay" id="copyThemeOverlay" onclick="if(event.target===this) closeThemeCopy()">
         <div class="copy-theme-card">
             <p>هل تريد نسخ اسم الثيمة؟</p>
@@ -1138,14 +1166,21 @@
             items.forEach(item => {
                 const card = document.createElement('div');
                 card.className = 'theme-card';
+                const imageWrap = document.createElement('div');
+                imageWrap.className = 'theme-image-wrap';
                 const img = document.createElement('img');
                 img.loading = 'lazy'; img.alt = item.name; img.src = item.url;
+                const zoomBtn = document.createElement('button');
+                zoomBtn.type = 'button'; zoomBtn.className = 'theme-zoom-btn'; zoomBtn.title = 'تكبير الصورة';
+                zoomBtn.innerHTML = '<i class="fa-solid fa-expand"></i>';
+                zoomBtn.addEventListener('click', () => openThemeZoom(item.url, item.name));
+                imageWrap.append(img, zoomBtn);
                 const title = document.createElement('div');
                 title.className = 'theme-card-name';
                 title.textContent = item.name;
                 title.title = 'اضغط لنسخ اسم الثيمة';
                 title.addEventListener('click', () => openThemeCopy(item.name));
-                card.append(img, title);
+                card.append(imageWrap, title);
                 themesContainer.appendChild(card);
             });
             renderPS4ThemesPagination();
@@ -1195,11 +1230,42 @@
                     field.select(); document.execCommand('copy'); field.remove();
                 }
                 closeThemeCopy();
-                alert('تم نسخ اسم الثيمة بنجاح');
+                showThemeCopyToast('تم نسخ اسم الثيمة بنجاح');
             } catch (e) {
-                alert('تعذر النسخ تلقائياً، حاول مرة أخرى.');
+                showThemeCopyToast('تعذر النسخ، حاول مرة أخرى');
             }
         }
+
+        let themeZoomLevel = 1;
+        function openThemeZoom(url, name) {
+            const overlay = document.getElementById('themeZoomOverlay');
+            const image = document.getElementById('themeZoomImage');
+            image.src = url; image.alt = name || '';
+            themeZoomLevel = 1; image.style.transform = 'scale(1)';
+            overlay.classList.add('active');
+            document.body.style.overflow = 'hidden';
+        }
+        function closeThemeZoom() {
+            document.getElementById('themeZoomOverlay').classList.remove('active');
+            document.body.style.overflow = '';
+        }
+        function changeThemeZoom(amount) {
+            themeZoomLevel = Math.max(1, Math.min(4, themeZoomLevel + amount));
+            document.getElementById('themeZoomImage').style.transform = `scale(${themeZoomLevel})`;
+        }
+        function showThemeCopyToast(message) {
+            const toast = document.getElementById('copyThemeToast');
+            toast.textContent = message; toast.classList.add('show');
+            clearTimeout(window.themeToastTimer);
+            window.themeToastTimer = setTimeout(() => toast.classList.remove('show'), 2200);
+        }
+        document.addEventListener('keydown', event => {
+            if (event.key === 'Escape') closeThemeZoom();
+        });
+        // تكبير وتصغير الصورة داخل عارض الثيمات بعجلة الفأرة.
+        document.getElementById('themeZoomOverlay').addEventListener('wheel', event => {
+            event.preventDefault(); changeThemeZoom(event.deltaY < 0 ? 0.2 : -0.2);
+        }, { passive:false });
 
         const container = document.getElementById('gamesContainer');
         const paginationContainer = document.getElementById('pagination');
