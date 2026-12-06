@@ -492,44 +492,24 @@
             text-align: center;
         }
 
-        .title-ar,
-        .title-en {
-            display: block;
-            max-width: 100%;
+        .title-ar {
+            font-size: 13px;
+            font-weight: 700;
+            line-height: 1.2;
             white-space: nowrap;
             overflow: hidden;
             text-overflow: ellipsis;
             width: 100%;
         }
 
-        .title-ar {
-            font-size: 13px;
-            font-weight: 700;
-            line-height: 1.2;
-        }
-
         .title-en {
             font-size: 11px;
             color: var(--text-muted);
             line-height: 1.2;
-        }
-
-        /* تحريك الاسم الطويل ثم إعادته إلى موضعه */
-        .title-ar.is-marquee,
-        .title-en.is-marquee {
-            display: block;
-            width: max-content;
-            max-width: none;
-            min-width: 100%;
-            overflow: visible;
-            text-overflow: clip;
-            will-change: transform;
-            animation: title-marquee var(--marquee-duration, 6s) linear infinite;
-        }
-
-        @keyframes title-marquee {
-            from { transform: translateX(0); }
-            to { transform: translateX(var(--marquee-distance)); }
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            width: 100%;
         }
 
         .game-stats {
@@ -1660,22 +1640,6 @@
                     </div>
                 `;
                 container.appendChild(card);
-            });
-
-            // لا تتحرك الأسماء القصيرة؛ الاسم الطويل يمر باتجاه واحد مثل شريط الأخبار ثم يعود لبدايته ويكرر.
-            requestAnimationFrame(() => {
-                container.querySelectorAll('.title-ar, .title-en').forEach(title => {
-                    title.classList.remove('is-marquee');
-                    title.style.removeProperty('--marquee-distance');
-                    title.style.removeProperty('--marquee-duration');
-                    if (title.scrollWidth > title.clientWidth + 3) {
-                        const distance = title.clientWidth - title.scrollWidth;
-                        title.style.setProperty('--marquee-distance', `${distance}px`);
-                        const duration = Math.max(5, Math.min(12, Math.abs(distance) / 22));
-                        title.style.setProperty('--marquee-duration', `${duration}s`);
-                        title.classList.add('is-marquee');
-                    }
-                });
             });
 
             renderPagination(totalPages);
