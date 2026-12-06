@@ -492,24 +492,45 @@
             text-align: center;
         }
 
-        .title-ar {
-            font-size: 13px;
-            font-weight: 700;
-            line-height: 1.2;
+        .title-ar,
+        .title-en {
+            display: block;
+            max-width: 100%;
             white-space: nowrap;
             overflow: hidden;
             text-overflow: ellipsis;
             width: 100%;
         }
 
+        .title-ar {
+            font-size: 13px;
+            font-weight: 700;
+            line-height: 1.2;
+        }
+
         .title-en {
             font-size: 11px;
             color: var(--text-muted);
             line-height: 1.2;
-            white-space: nowrap;
-            overflow: hidden;
-            text-overflow: ellipsis;
-            width: 100%;
+        }
+
+        /* تحريك الاسم الطويل ثم إعادته إلى موضعه */
+        .title-ar.is-marquee,
+        .title-en.is-marquee {
+            display: block;
+            width: max-content;
+            max-width: none;
+            min-width: 100%;
+            overflow: visible;
+            text-overflow: clip;
+            will-change: transform;
+            animation: title-marquee var(--marquee-duration, 6s) ease-in-out infinite;
+        }
+
+        @keyframes title-marquee {
+            0%, 12% { transform: translateX(0); }
+            48%, 52% { transform: translateX(var(--marquee-distance)); }
+            88%, 100% { transform: translateX(0); }
         }
 
         .game-stats {
@@ -1640,6 +1661,22 @@
                     </div>
                 `;
                 container.appendChild(card);
+            });
+
+            // لا تتحرك الأسماء القصيرة؛ الاسم الطويل يتحرك ثم يعود تلقائياً.
+            requestAnimationFrame(() => {
+                container.querySelectorAll('.title-ar, .title-en').forEach(title => {
+                    title.classList.remove('is-marquee');
+                    title.style.removeProperty('--marquee-distance');
+                    title.style.removeProperty('--marquee-duration');
+                    if (title.scrollWidth > title.clientWidth + 3) {
+                        const distance = title.clientWidth - title.scrollWidth;
+                        title.style.setProperty('--marquee-distance', `${distance}px`);
+                        const duration = Math.max(5, Math.min(12, Math.abs(distance) / 22));
+                        title.style.setProperty('--marquee-duration', `${duration}s`);
+                        title.classList.add('is-marquee');
+                    }
+                });
             });
 
             renderPagination(totalPages);
