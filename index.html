@@ -289,9 +289,29 @@
             font-size: 13px;
             min-width: 60px;
             cursor: pointer;
+            -webkit-tap-highlight-color: transparent;
+            -webkit-touch-callout: none;
+            -webkit-user-select: none;
+            user-select: none;
+            outline: none;
         }
 
-        .platform-item i { font-size: 26px; }
+        .platform-item i {
+            font-size: 26px;
+            transform: scale(1);
+            transform-origin: center;
+            transition: transform .18s ease;
+            pointer-events: none;
+        }
+        /* تكبير أيقونة PlayStation فقط عند الضغط، دون تحديد النص أو إظهار مربع أزرق */
+        .platform-item:active i { transform: scale(1.32); }
+        .platform-item.icon-pop i { animation: psIconPop .32s ease; }
+        @keyframes psIconPop {
+            0% { transform: scale(1); }
+            45% { transform: scale(1.38); }
+            100% { transform: scale(1); }
+        }
+        .platform-item::selection, .platform-item *::selection { background: transparent; }
 
         .platform-item.active {
             color: var(--text-color);
@@ -1667,6 +1687,16 @@
             window.open(`https://wa.me/${myWhatsAppNumber}?text=${encodeURIComponent(message)}`, '_blank');
             closeModal();
         }
+
+        // تأثير تكبير/تصغير أيقونة المنصة عند الضغط عليها فقط
+        document.querySelectorAll('.platform-item').forEach((item) => {
+            item.addEventListener('click', () => {
+                item.classList.remove('icon-pop');
+                void item.offsetWidth;
+                item.classList.add('icon-pop');
+                setTimeout(() => item.classList.remove('icon-pop'), 350);
+            });
+        });
 
         window.onload = () => {
             applyFilters(); 
