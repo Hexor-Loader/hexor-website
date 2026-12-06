@@ -657,6 +657,25 @@
             color: var(--text-muted);
         }
 
+
+        /* تبويبات PS4: الثيمات والألعاب */
+        .ps4-content-tabs {
+            display:flex; gap:10px; padding:0 15px 15px; margin-top:4px;
+        }
+        .ps4-content-tab {
+            flex:1; border:1px solid var(--border-color); border-radius:10px;
+            padding:10px; background:var(--card-bg); color:var(--text-muted);
+            font-weight:bold; cursor:pointer; font-size:14px;
+        }
+        .ps4-content-tab.active { background:var(--ps-blue); color:#fff; border-color:var(--ps-blue); }
+        .themes-heading { margin:8px 15px 14px; font-size:15px; color:var(--text-muted); }
+        .theme-card { background:var(--card-bg); border:1px solid var(--border-color);
+            border-radius:10px; overflow:hidden; min-width:0; }
+        .theme-card img { width:100%; aspect-ratio:16/9; object-fit:cover; display:block; background:var(--input-bg); }
+        .theme-card-name { padding:9px 7px; text-align:center; font-size:13px; font-weight:bold;
+            white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+        .themes-loading { grid-column:1/-1; text-align:center; padding:35px 10px; color:var(--text-muted); }
+
         /* للهواتف */
         @media (max-width: 600px) {
             .nav-search { max-width: 150px; }
@@ -694,7 +713,7 @@
             </div>
             <!-- شريط البحث -->
             <div class="nav-search">
-                <input type="text" id="searchInput" placeholder="ابحث عن لعبة..." oninput="toggleClearBtn()" onkeyup="filterGames()">
+                <input type="text" id="searchInput" placeholder="ابحث عن لعبة أو ثيم..." oninput="toggleClearBtn()" onkeyup="filterGames()">
                 <i class="fa-solid fa-magnifying-glass search-icon"></i>
                 <!-- زر الحذف X -->
                 <button id="clearSearchBtn" class="clear-search" onclick="clearSearch()"><i class="fa-solid fa-xmark"></i></button>
@@ -720,6 +739,10 @@
                 <i class="fa-brands fa-playstation"></i> PlayStation 4
             </div>
         </div>
+        <div class="ps4-content-tabs" id="ps4ContentTabs">
+            <button class="ps4-content-tab" id="themesTab" onclick="switchPS4Content('themes')"><i class="fa-solid fa-palette"></i> ثيم</button>
+            <button class="ps4-content-tab active" id="gamesTab" onclick="switchPS4Content('games')"><i class="fa-solid fa-gamepad"></i> ألعاب</button>
+        </div>
     </div>
 
     <!-- كارد الصورة -->
@@ -731,7 +754,7 @@
         <span class="shop-address"><i class="fa-solid fa-location-dot" style="color: var(--accent-color);"></i> شارع المستشفى - مقابل اسواق ابو شيبة</span>
     </div>
 
-    <div class="filter-bar">
+    <div class="filter-bar" id="filter-bar">
         <div class="filter-bar-left">
             <span style="color: var(--primary-color); font-weight:bold;">444 الألعاب</span>
         </div>
@@ -751,6 +774,7 @@
     </div>
 
     <div class="container" id="gamesContainer"></div>
+    <div class="container" id="themesContainer" style="display:none"></div>
     <div class="pagination" id="pagination"></div>
 
     <div class="modal-overlay" id="orderModal">
@@ -1022,6 +1046,62 @@
             { platform: "PS4", titleAr: "داركسايدرز: جينيسيس", titleEn: "Darksiders Genesis", rating: "0.0", downloads: "0", size: "غير محدد", image: baseURL + "darksiders-genesis.webp", badges: ["معربة"], category: "أكشن" },
             { platform: "PS4", titleAr: "جست كوز 3", titleEn: "Just Cause 3", rating: "0.0", downloads: "0", size: "غير محدد", image: baseURL + "just-cause-3.webp", badges: ["معربة"], category: "أكشن" }
         ];
+
+
+        let activePS4Content = 'games';
+        let ps4ThemesLoaded = false;
+        const themesContainer = document.getElementById('themesContainer');
+
+        function switchPS4Content(section) {
+            activePS4Content = section;
+            document.getElementById('themesTab').classList.toggle('active', section === 'themes');
+            document.getElementById('gamesTab').classList.toggle('active', section === 'games');
+            const showingThemes = section === 'themes';
+            document.getElementById('tabsContainer').style.display = showingThemes ? 'none' : 'flex';
+            document.getElementById('filter-bar')?.style.setProperty('display', showingThemes ? 'none' : 'flex');
+            document.getElementById('gamesContainer').style.display = showingThemes ? 'none' : 'grid';
+            document.getElementById('themesContainer').style.display = showingThemes ? 'grid' : 'none';
+            document.getElementById('pagination').style.display = showingThemes ? 'none' : 'flex';
+            if (showingThemes && !ps4ThemesLoaded) loadPS4Themes();
+        }
+
+        async function loadPS4Themes() {
+            themesContainer.innerHTML = '<div class="themes-loading"><i class="fa-solid fa-spinner fa-spin"></i><br>جارٍ جلب الثيمات من الموقع...</div>';
+            try {
+                const repoResponse = await fetch('https://api.github.com/repos/kizeo404/PS4-THM-KZ');
+                if (!repoResponse.ok) throw new Error('GitHub repository unavailable');
+                const repo = await repoResponse.json();
+                const branch = repo.default_branch || 'main';
+                const response = await fetch('https://api.github.com/repos/kizeo404/PS4-THM-KZ/git/trees/' + encodeURIComponent(branch) + '?recursive=1');
+                if (!response.ok) throw new Error('GitHub file list unavailable');
+                const data = await response.json();
+                const imageFiles = (data.tree || []).filter(file =>
+                    file.type === 'blob' && /\.(jpe?g|png|webp|gif)$/i.test(file.path) &&
+                    !/(^|\/)(logo|icon|favicon|avatar|banner|background)([-_.\/]|$)/i.test(file.path)
+                );
+                if (!imageFiles.length) throw new Error('لم يتم العثور على صور');
+                themesContainer.innerHTML = '';
+                imageFiles.forEach(file => {
+                    const filename = file.path.split('/').pop().replace(/\.[^.]+$/, '');
+                    const name = filename.replace(/[_-]+/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
+                    const card = document.createElement('div');
+                    card.className = 'theme-card';
+                    const img = document.createElement('img');
+                    img.loading = 'lazy';
+                    img.alt = name;
+                    img.src = 'https://raw.githubusercontent.com/kizeo404/PS4-THM-KZ/main/' + file.path.split('/').map(encodeURIComponent).join('/');
+                    const title = document.createElement('div');
+                    title.className = 'theme-card-name';
+                    title.textContent = name;
+                    card.append(img, title);
+                    themesContainer.appendChild(card);
+                });
+                ps4ThemesLoaded = true;
+            } catch (error) {
+                themesContainer.innerHTML = '<div class="themes-loading">تعذر جلب قائمة الثيمات تلقائياً.<br><a href="https://kizeo404.github.io/PS4-THM-KZ/" target="_blank" style="color:var(--accent-color)">فتح موقع الثيمات</a></div>';
+                console.error('PS4 themes:', error);
+            }
+        }
 
         const container = document.getElementById('gamesContainer');
         const paginationContainer = document.getElementById('pagination');
