@@ -693,7 +693,11 @@
         .theme-card-name { padding:14px 12px; text-align:center; font-size:17px; line-height:1.5;
             font-weight:bold; white-space:normal; overflow-wrap:anywhere; cursor:pointer; }
         .theme-card-name:active { background:rgba(255,255,255,.07); }
-        .themes-loading { text-align:center; padding:35px 10px; color:var(--text-muted); }
+        .themes-loading { display:flex; justify-content:center; align-items:center; padding:22px 10px; min-height:54px; }
+        .themes-loading-bar { width:104px; height:3px; border-radius:99px; overflow:hidden; background:rgba(255,255,255,.16); position:relative; }
+        .themes-loading-bar::after { content:''; position:absolute; top:0; bottom:0; width:42%; border-radius:99px;
+            background:var(--accent-color, #20c878); animation:themesLoadingMove 1.05s ease-in-out infinite; }
+        @keyframes themesLoadingMove { 0% { left:-45%; } 100% { left:105%; } }
         .themes-pagination { display:flex; justify-content:center; align-items:center; gap:8px; padding:20px 10px 30px; direction:rtl; }
         .themes-pagination button { min-width:42px; padding:10px 13px; border:1px solid var(--border-color);
             border-radius:9px; background:var(--card-bg); color:var(--text-color); font-weight:bold; cursor:pointer; }
@@ -1123,7 +1127,7 @@
         }
 
         async function loadPS4Themes() {
-            themesContainer.innerHTML = '<div class="themes-loading"><i class="fa-solid fa-spinner fa-spin"></i><br>جارٍ جلب الثيمات من الموقع...</div>';
+            themesContainer.innerHTML = '<div class="themes-loading" role="status" aria-label="تحميل الثيمات"><span class="themes-loading-bar"></span></div>';
             try {
                 const repoResponse = await fetch('https://api.github.com/repos/kizeo404/PS4-THM-KZ');
                 if (!repoResponse.ok) throw new Error('GitHub repository unavailable');
