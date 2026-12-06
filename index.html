@@ -1141,6 +1141,24 @@
             { platform: "PS4", titleAr: "جست كوز 3", titleEn: "Just Cause 3", rating: "0.0", downloads: "0", size: "غير محدد", image: baseURL + "just-cause-3.webp", badges: ["معربة"], category: "أكشن" }
         ];
 
+        // ألعاب الصفحة الرئيسية التي يضيفها HEXOR ADMIN من لوحة الإدارة.
+        async function loadFeaturedGames() {
+            try {
+                const response = await fetch('https://raw.githubusercontent.com/Hexor-Loader/hexor-website/main/featured_games.json?ts=' + Date.now(), { cache: 'no-store' });
+                if (!response.ok) return;
+                const featured = await response.json();
+                if (!Array.isArray(featured)) return;
+                featured.slice().reverse().forEach(item => {
+                    if (!item || !item.titleAr || !item.image) return;
+                    gamesData.unshift({
+                        platform: item.platform || 'PS4', titleAr: item.titleAr, titleEn: item.titleEn || item.titleAr,
+                        rating: 'جديد', downloads: '—', size: 'غير محدد', image: item.image,
+                        badges: ['جديد'], category: item.category || 'أكشن', price: item.price || 'غير محدد', isFeatured: true
+                    });
+                });
+                applyFilters();
+            } catch (error) { console.warn('تعذر تحميل الألعاب الجديدة', error); }
+        }
 
         let activePS4Content = 'games';
         let ps4ThemesLoaded = false;
@@ -1571,13 +1589,13 @@
                 const sizeMatch = String(game.size || "").match(/[0-9]+(?:\.[0-9]+)?/);
                 const sizeNumber = sizeMatch ? parseFloat(sizeMatch[0]) : NaN;
 
-                let calculatedPrice = "غير محدد";
+                let calculatedPrice = game.price || "غير محدد";
 
-                if (Number.isFinite(sizeNumber) && sizeNumber >= 1 && sizeNumber <= 15) {
+                if (!game.price && Number.isFinite(sizeNumber) && sizeNumber >= 1 && sizeNumber <= 15) {
                     calculatedPrice = "1,000 د.ع";
-                } else if (Number.isFinite(sizeNumber) && sizeNumber > 15 && sizeNumber <= 70) {
+                } else if (!game.price && Number.isFinite(sizeNumber) && sizeNumber > 15 && sizeNumber <= 70) {
                     calculatedPrice = "2,000 د.ع";
-                } else if (Number.isFinite(sizeNumber) && sizeNumber > 70) {
+                } else if (!game.price && Number.isFinite(sizeNumber) && sizeNumber > 70) {
                     calculatedPrice = "3,000 د.ع";
                 }
 
@@ -1659,6 +1677,8 @@
             renderGames(currentGamesList);
             window.scrollTo({ top: 0, behavior: 'smooth' });
         }
+
+        loadFeaturedGames();
 
         function openModal(gameTitle, gameSize, gamePrice) {
             gameNameInput.value = `${gameTitle} | الحجم: ${gameSize} | السعر: ${gamePrice}`;
