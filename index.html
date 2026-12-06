@@ -1153,8 +1153,16 @@
             });
         }
 
+        let themeBackStateActive = false;
         function switchPS4Content(section) {
+            const previousSection = activePS4Content;
             activePS4Content = section;
+            if (section === 'themes' && previousSection !== 'themes' && !themeBackStateActive) {
+                history.pushState({ ps4ThemesView: true }, '', location.href);
+                themeBackStateActive = true;
+            } else if (section === 'games' && previousSection === 'themes') {
+                themeBackStateActive = false;
+            }
             document.getElementById('themesTab').classList.toggle('active', section === 'themes');
             document.getElementById('gamesTab').classList.toggle('active', section === 'games');
             const showingThemes = section === 'themes';
@@ -1311,18 +1319,46 @@
             themeZoomImage.style.transform = `translate(${themePanX}px,${themePanY}px) scale(${themeZoomLevel})`;
             themeZoomImage.style.cursor = themeZoomLevel > 1 ? 'grab' : 'default';
         }
+        let themeZoomHistoryActive = false;
+        let suppressThemeBackOnce = false;
         function openThemeZoom(url, name) {
+            if (!themeZoomHistoryActive) {
+                history.pushState({ ps4ThemeZoom: true }, '', location.href);
+                themeZoomHistoryActive = true;
+            }
             themeZoomImage.src = url; themeZoomImage.alt = name || '';
             themeZoomLevel = 1; themePanX = 0; themePanY = 0; themePointers.clear();
             paintThemeZoom();
             themeZoomOverlay.classList.add('active');
             document.body.style.overflow = 'hidden';
         }
-        function closeThemeZoom() {
+        function closeThemeZoom(fromBackButton = false) {
+            const wasOpen = themeZoomOverlay.classList.contains('active');
             themeZoomOverlay.classList.remove('active');
             document.body.style.overflow = '';
             themePointers.clear(); themeGestureStart = null;
+            if (wasOpen && themeZoomHistoryActive) {
+                themeZoomHistoryActive = false;
+                if (!fromBackButton) {
+                    suppressThemeBackOnce = true;
+                    history.back();
+                }
+            }
         }
+        window.addEventListener('popstate', () => {
+            if (suppressThemeBackOnce) {
+                suppressThemeBackOnce = false;
+                return;
+            }
+            if (themeZoomOverlay.classList.contains('active')) {
+                closeThemeZoom(true);
+                return;
+            }
+            if (activePS4Content === 'themes') {
+                themeBackStateActive = false;
+                switchPS4Content('games');
+            }
+        });
         function pointerDistance(a, b) { return Math.hypot(a.x-b.x, a.y-b.y); }
         themeZoomImage.addEventListener('pointerdown', event => {
             event.preventDefault();
