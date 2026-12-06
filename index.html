@@ -669,6 +669,15 @@
         }
         .ps4-content-tab.active { background:var(--ps-blue); color:#fff; border-color:var(--ps-blue); }
         .themes-heading { margin:8px 15px 14px; font-size:15px; color:var(--text-muted); }
+        .themes-tools { display:none; padding:0 15px 14px; }
+        .themes-search { width:100%; height:46px; border:1px solid var(--border-color); border-radius:13px;
+            background:var(--input-bg); color:var(--text-color); padding:0 14px; font-size:15px; outline:none; }
+        .themes-search:focus { border-color:var(--ps-blue); }
+        .themes-categories { display:flex; gap:8px; overflow-x:auto; padding:12px 0 2px; scrollbar-width:none; }
+        .themes-categories::-webkit-scrollbar { display:none; }
+        .theme-category-btn { flex:0 0 auto; border:1px solid var(--border-color); border-radius:20px;
+            padding:8px 16px; background:var(--card-bg); color:var(--text-muted); font-weight:bold; }
+        .theme-category-btn.active { background:var(--ps-blue); color:#fff; border-color:var(--ps-blue); }
         /* الثيمات: صورة واحدة بعرض كامل ثم الاسم أسفلها */
         #themesContainer { display:flex; flex-direction:column; gap:16px; padding:0 15px; -webkit-touch-callout:none; -webkit-user-select:none; user-select:none; }
         .theme-card { width:100%; background:var(--card-bg); border:1px solid var(--border-color);
@@ -814,6 +823,16 @@
     </div>
 
     <div class="container" id="gamesContainer"></div>
+    <div class="themes-tools" id="themesTools">
+        <input class="themes-search" id="themeSearchInput" type="search" placeholder="ابحث عن اسم ثيمة..." autocomplete="off">
+        <div class="themes-categories" id="themeCategories">
+            <button type="button" class="theme-category-btn active" data-category="الكل">الكل</button>
+            <button type="button" class="theme-category-btn" data-category="اكشن">أكشن</button>
+            <button type="button" class="theme-category-btn" data-category="حروب">حروب</button>
+            <button type="button" class="theme-category-btn" data-category="انمي">أنمي</button>
+            <button type="button" class="theme-category-btn" data-category="طبيعة">طبيعة</button>
+        </div>
+    </div>
     <div class="container" id="themesContainer" style="display:none"></div>
     <div class="themes-pagination" id="themesPagination" style="display:none"></div>
     <div class="pagination" id="pagination"></div>
@@ -1107,10 +1126,32 @@
         let ps4ThemesLoaded = false;
         let ps4ThemeItems = [];
         let ps4ThemePage = 1;
+        let activeThemeCategory = 'الكل';
+        let themeSearchTerm = '';
         const PS4_THEMES_PER_PAGE = 10;
         let selectedThemeName = '';
         const themesContainer = document.getElementById('themesContainer');
         const themesPagination = document.getElementById('themesPagination');
+        document.getElementById('themeSearchInput').addEventListener('input', event => {
+            themeSearchTerm = event.target.value.trim().toLowerCase();
+            ps4ThemePage = 1;
+            if (ps4ThemesLoaded) renderPS4ThemePage();
+        });
+        document.getElementById('themeCategories').addEventListener('click', event => {
+            const button = event.target.closest('[data-category]');
+            if (!button) return;
+            activeThemeCategory = button.dataset.category;
+            document.querySelectorAll('.theme-category-btn').forEach(item => item.classList.toggle('active', item === button));
+            ps4ThemePage = 1;
+            if (ps4ThemesLoaded) renderPS4ThemePage();
+        });
+        function getFilteredPS4Themes() {
+            return ps4ThemeItems.filter(item => {
+                const matchesCategory = activeThemeCategory === 'الكل' || item.category === activeThemeCategory;
+                const matchesSearch = !themeSearchTerm || item.name.toLowerCase().includes(themeSearchTerm);
+                return matchesCategory && matchesSearch;
+            });
+        }
 
         function switchPS4Content(section) {
             activePS4Content = section;
@@ -1122,6 +1163,7 @@
             document.getElementById('gamesContainer').style.display = showingThemes ? 'none' : 'grid';
             document.getElementById('themesContainer').style.display = showingThemes ? 'flex' : 'none';
             themesPagination.style.display = showingThemes ? 'flex' : 'none';
+            document.getElementById('themesTools').style.display = showingThemes ? 'block' : 'none';
             document.getElementById('pagination').style.display = showingThemes ? 'none' : 'flex';
             if (showingThemes && !ps4ThemesLoaded) loadPS4Themes();
         }
@@ -1142,7 +1184,14 @@
                 ).map(file => {
                     const filename = file.path.split('/').pop().replace(/\.[^.]+$/, '');
                     const name = filename.replace(/[_-]+/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
-                    return { name, url: 'https://raw.githubusercontent.com/kizeo404/PS4-THM-KZ/' + encodeURIComponent(branch) + '/' + file.path.split('/').map(encodeURIComponent).join('/') };
+                    const searchable = (file.path + ' ' + name).toLowerCase();
+                    const has = words => words.some(word => searchable.includes(word));
+                    let category = 'الكل';
+                    if (has(['anime','manga','naruto','dragon ball','one piece','attack on titan','demon slayer','bleach','jujutsu','sailor'])) category = 'انمي';
+                    else if (has(['war','battlefield','military','soldier','tank','army','ww2','ww1','call of duty'])) category = 'حروب';
+                    else if (has(['nature','landscape','forest','ocean','sea','flower','garden','mountain','wildlife','animal','japanese sights','japanese landscapes'])) category = 'طبيعة';
+                    else if (has(['action','assassin','warrior','fighter','combat','ninja','samurai','superhero','spider-man','batman','god of war'])) category = 'اكشن';
+                    return { name, category, url: 'https://raw.githubusercontent.com/kizeo404/PS4-THM-KZ/' + encodeURIComponent(branch) + '/' + file.path.split('/').map(encodeURIComponent).join('/') };
                 });
                 if (!ps4ThemeItems.length) throw new Error('لم يتم العثور على صور');
                 ps4ThemePage = 1;
@@ -1173,8 +1222,12 @@
 
         function renderPS4ThemePage() {
             themesContainer.innerHTML = '';
+            const filteredThemes = getFilteredPS4Themes();
             const start = (ps4ThemePage - 1) * PS4_THEMES_PER_PAGE;
-            const items = ps4ThemeItems.slice(start, start + PS4_THEMES_PER_PAGE);
+            const items = filteredThemes.slice(start, start + PS4_THEMES_PER_PAGE);
+            if (!items.length) {
+                themesContainer.innerHTML = '<div class="empty-state">لا توجد ثيمات مطابقة للبحث أو التصنيف.</div>';
+            }
             items.forEach(item => {
                 const card = document.createElement('div');
                 card.className = 'theme-card';
@@ -1200,8 +1253,9 @@
         }
 
         function renderPS4ThemesPagination() {
-            const totalPages = Math.ceil(ps4ThemeItems.length / PS4_THEMES_PER_PAGE);
+            const totalPages = Math.ceil(getFilteredPS4Themes().length / PS4_THEMES_PER_PAGE);
             themesPagination.innerHTML = '';
+            if (totalPages <= 1) return;
             const prev = document.createElement('button'); prev.textContent = 'السابق';
             prev.disabled = ps4ThemePage === 1; prev.onclick = () => changePS4ThemePage(ps4ThemePage - 1);
             themesPagination.appendChild(prev);
@@ -1218,7 +1272,7 @@
         }
 
         function changePS4ThemePage(page) {
-            const totalPages = Math.ceil(ps4ThemeItems.length / PS4_THEMES_PER_PAGE);
+            const totalPages = Math.ceil(getFilteredPS4Themes().length / PS4_THEMES_PER_PAGE);
             if (page < 1 || page > totalPages) return;
             ps4ThemePage = page;
             renderPS4ThemePage();
