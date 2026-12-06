@@ -834,12 +834,7 @@
 
     <!-- شريط التصنيفات (Tabs) -->
     <div class="tabs-container" id="tabsContainer">
-        <button class="tab-btn active" onclick="filterByCategory('الكل', this)">الكل</button>
-        <button class="tab-btn" onclick="filterByCategory('أكشن', this)">أكشن</button>
-        <button class="tab-btn" onclick="filterByCategory('حروب', this)">حروب</button>
-        <button class="tab-btn" onclick="filterByCategory('مغامرة', this)">مغامرة</button>
-        <button class="tab-btn" onclick="filterByCategory('رياضة', this)">رياضة</button>
-        <button class="tab-btn" onclick="filterByCategory('سباق', this)">سباق</button>
+        <button type="button" class="tab-btn active" data-category="الكل" onclick="filterByCategory('الكل', this)">الكل</button>
     </div>
 
     <div class="container" id="gamesContainer"></div>
@@ -1156,8 +1151,13 @@
                         badges: ['جديد'], category: item.category || 'أكشن', price: item.price || 'غير محدد', isFeatured: true
                     });
                 });
+                renderCategoryTabs();
                 applyFilters();
-            } catch (error) { console.warn('تعذر تحميل الألعاب الجديدة', error); }
+            } catch (error) {
+                console.warn('تعذر تحميل الألعاب الجديدة', error);
+                renderCategoryTabs();
+                applyFilters();
+            }
         }
 
         let activePS4Content = 'games';
@@ -1529,6 +1529,72 @@
             return 'translated'; 
         }
 
+        // إنشاء تبويبات التصنيفات تلقائياً من تصنيفات الألعاب الموجودة في البيانات.
+        // أي تصنيف جديد تضيفه من لوحة HEXOR ADMIN سيظهر هنا دون تعديل الموقع يدوياً.
+        function normalizeGameCategory(value) {
+            let category = String(value || '').trim();
+            if (!category) return '';
+            const compact = category.replace(/\s+/g, '').toLowerCase();
+
+            const aliases = {
+                'اكشن': 'أكشن',
+                'أكشن': 'أكشن',
+                'رياضة': 'رياضة',
+                'حروب': 'حروب',
+                'مغامرة': 'مغامرة',
+                'سباق': 'سباق'
+            };
+            return aliases[compact] || category;
+        }
+
+        function renderCategoryTabs() {
+            const tabsContainer = document.getElementById('tabsContainer');
+            if (!tabsContainer) return;
+
+            const preferredOrder = ['أكشن', 'حروب', 'مغامرة', 'رياضة', 'سباق'];
+            const found = new Set();
+
+            gamesData.forEach(game => {
+                const category = normalizeGameCategory(game.category);
+                if (category && category !== 'الكل') found.add(category);
+            });
+
+            const categories = [
+                ...preferredOrder.filter(category => found.has(category)),
+                ...Array.from(found)
+                    .filter(category => !preferredOrder.includes(category))
+                    .sort((a, b) => a.localeCompare(b, 'ar'))
+            ];
+
+            if (activeCategory !== 'الكل' && !found.has(normalizeGameCategory(activeCategory))) {
+                activeCategory = 'الكل';
+            }
+
+            tabsContainer.innerHTML = '';
+
+            const allButton = document.createElement('button');
+            allButton.type = 'button';
+            allButton.className = 'tab-btn' + (activeCategory === 'الكل' ? ' active' : '');
+            allButton.dataset.category = 'الكل';
+            allButton.textContent = 'الكل';
+            allButton.addEventListener('click', function () {
+                filterByCategory('الكل', this);
+            });
+            tabsContainer.appendChild(allButton);
+
+            categories.forEach(category => {
+                const button = document.createElement('button');
+                button.type = 'button';
+                button.className = 'tab-btn' + (normalizeGameCategory(activeCategory) === category ? ' active' : '');
+                button.dataset.category = category;
+                button.textContent = category;
+                button.addEventListener('click', function () {
+                    filterByCategory(category, this);
+                });
+                tabsContainer.appendChild(button);
+            });
+        }
+
         function applyFilters() {
             let filtered = gamesData;
 
@@ -1537,7 +1603,7 @@
             }
 
             if (activeCategory !== 'الكل') {
-                filtered = filtered.filter(game => game.category === activeCategory);
+                filtered = filtered.filter(game => normalizeGameCategory(game.category) === normalizeGameCategory(activeCategory));
             }
 
             if (currentSearchQuery !== '') {
@@ -1552,8 +1618,8 @@
         }
 
         function filterByCategory(category, btnElement) {
-            activeCategory = category;
-            document.querySelectorAll('.tab-btn').forEach(btn => btn.classList.remove('active'));
+            activeCategory = normalizeGameCategory(category) || 'الكل';
+            document.querySelectorAll('#tabsContainer .tab-btn').forEach(btn => btn.classList.remove('active'));
             btnElement.classList.add('active');
             applyFilters();
         }
@@ -1678,6 +1744,8 @@
             window.scrollTo({ top: 0, behavior: 'smooth' });
         }
 
+        renderCategoryTabs();
+        applyFilters();
         loadFeaturedGames();
 
         function openModal(gameTitle, gameSize, gamePrice) {
