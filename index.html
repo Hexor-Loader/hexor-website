@@ -1345,19 +1345,22 @@
                 }
             }
         }
+        // Keep the visitor inside the website when the Android/browser Back button is pressed.
+        // The first Back closes the image viewer; the next returns from Themes to Games;
+        // further Back presses stay on the current site instead of leaving it.
+        history.replaceState({ siteStay: true }, '', location.href);
+        history.pushState({ siteStay: true }, '', location.href);
         window.addEventListener('popstate', () => {
             if (suppressThemeBackOnce) {
                 suppressThemeBackOnce = false;
-                return;
-            }
-            if (themeZoomOverlay.classList.contains('active')) {
+            } else if (themeZoomOverlay.classList.contains('active')) {
                 closeThemeZoom(true);
-                return;
-            }
-            if (activePS4Content === 'themes') {
+            } else if (activePS4Content === 'themes') {
                 themeBackStateActive = false;
                 switchPS4Content('games');
             }
+            // Re-arm the history guard after handling this Back action.
+            history.pushState({ siteStay: true }, '', location.href);
         });
         function pointerDistance(a, b) { return Math.hypot(a.x-b.x, a.y-b.y); }
         themeZoomImage.addEventListener('pointerdown', event => {
